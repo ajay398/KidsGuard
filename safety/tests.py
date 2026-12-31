@@ -1,0 +1,183 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APIClient
+from .models import Child, Device, AppUsage, BlockedApp
+
+User = get_user_model()
+
+
+class KidsGuardAPITest(TestCase):
+
+    def setUp(self):
+        self.client = APIClient()
+
+        self.parent = User.objects.create_user(
+            username="parent1",
+            password="StrongPass@123"
+        )
+
+        self.other_parent = User.objects.create_user(
+            username="parent2",
+            password="StrongPass@123"
+        )
+
+        self.child = Child.objects.create(
+            parent=self.parent,
+            name="Test Child",
+            age=12
+        )
+
+        self.other_child = Child.objects.create(
+            parent=self.other_parent,
+            name="Other Child",
+            age=10
+        )
+
+        self.device = Device.objects.create(
+            child=self.child,
+            device_id="device-001",
+            device_name="Android Phone"
+        )
+
+        self.client.force_authenticate(user=self.parent)
+
+    def test_registration(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            "/api/register/",
+            {
+                "username": "newparent",
+                "email": "new@example.com",
+                "password": "StrongPass@123"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_login(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            "/api/login/",
+            {
+                "username": "parent1",
+                "password": "StrongPass@123"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+
+    def test_unauthorized_access(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get("/api/children/")
+
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_create_child(self):
+        response = self.client.post(
+            "/api/children/",
+            {"name": "New Child", "age": 11},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["parent"], self.parent.id)
+
+    def test_list_only_own_children(self):
+        response = self.client.get("/api/children/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+
+    def test_cannot_access_other_parent_child(self):
+        response = self.client.get(
+            f"/api/children/{self.other_child.id}/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_create_device(self):
+        response = self.client.post(
+            "/api/devices/",
+            {
+                "child": self.child.id,
+                "device_id": "device-002",
+                "device_name": "Test Phone"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_cannot_register_other_parent_device(self):
+        response = self.client.post(
+            "/api/devices/",
+            {
+                "child": self.other_child.id,
+                "device_id": "device-003",
+                "device_name": "Unauthorized Phone"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_app_usage(self):
+        response = self.client.post(
+            "/api/usage/",
+            {
+                "device": self.device.id,
+                "app_name": "YouTube",
+                "package_name": "com.google.android.youtube",
+                "duration_seconds": 3600
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_block_app(self):
+        response = self.client.post(
+            "/api/blocked-apps/",
+            {
+                "child": self.child.id,
+                "package_name": "com.example.game"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_duplicate_blocked_app(self):
+        BlockedApp.objects.create(
+            child=self.child,
+            package_name="com.example.game"
+        )
+
+        response = self.client.post(
+            "/api/blocked-apps/",
+            {
+                "child": self.child.id,
+                "package_name": "com.example.game"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_dashboard_authenticated(self):
+        self.client.force_authenticate(user=self.parent)
+        response = self.client.get("/api/dashboard/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_dashboard_unauthorized(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get("/api/dashboard/")
+        self.assertEqual(response.status_code, 401)
