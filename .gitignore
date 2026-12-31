@@ -106,3 +106,5 @@ docs/_build/
 *.orig
 *.rej
 *~
+# Generated API schema
+/schema.yml
