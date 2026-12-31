@@ -264,3 +264,80 @@ class KidsGuardAPITest(TestCase):
             "total_screen_time_seconds": 0,
             "total_blocked_apps": 0,
         })
+
+    def test_device_sync_usage(self):
+        response = self.client.post(
+            "/api/device-sync/usage/",
+            {
+                "device_id": self.device.device_id,
+                "records": [
+                    {
+                        "app_name": "Instagram",
+                        "package_name": "com.instagram.android",
+                        "duration_seconds": 1800,
+                    },
+                    {
+                        "app_name": "WhatsApp",
+                        "package_name": "com.whatsapp",
+                        "duration_seconds": 1200,
+                    },
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["total_records"], 2)
+        self.assertEqual(
+            AppUsage.objects.filter(device=self.device).count(), 2
+        )
+
+    def test_device_sync_blocked_apps(self):
+        BlockedApp.objects.create(
+            child=self.child,
+            package_name="com.example.game",
+        )
+
+        response = self.client.get(
+            "/api/device-sync/blocked-apps/",
+            {"device_id": self.device.device_id},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn(
+            "com.example.game",
+            response.data["blocked_apps"],
+        )
+
+    def test_device_sync_unauthorized(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            "/api/device-sync/usage/",
+            {"device_id": self.device.device_id, "records": []},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_device_sync_invalid_device(self):
+        response = self.client.post(
+            "/api/device-sync/usage/",
+            {"device_id": "invalid-device-999", "records": []},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_device_sync_empty_usage(self):
+        response = self.client.post(
+            "/api/device-sync/usage/",
+            {"device_id": self.device.device_id, "records": []},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["total_records"], 0)
+        self.assertEqual(
+            AppUsage.objects.filter(device=self.device).count(), 0
+        )
