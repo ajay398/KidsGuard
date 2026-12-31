@@ -1,3 +1,4 @@
+from drf_spectacular.utils import OpenApiExample
 from rest_framework import generics, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
@@ -90,6 +91,23 @@ class DeviceSyncViewSet(viewsets.ViewSet):
     @extend_schema(
         request=DeviceUsageSyncSerializer,
         responses={201: UsageSyncResponseSerializer},
+        examples=[
+            OpenApiExample(
+                "Android Usage Sync",
+                value={
+                    "device_id": "android-test-001",
+                    "records": [
+                        {
+                            "sync_id": "550e8400-e29b-41d4-a716-446655440000",
+                            "app_name": "YouTube",
+                            "package_name": "com.google.android.youtube",
+                            "duration_seconds": 1800,
+                        }
+                    ],
+                },
+                request_only=True,
+            ),
+        ],
     )
     @action(detail=False, methods=["post"])
     def usage(self, request):
