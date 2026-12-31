@@ -59,3 +59,11 @@ class BlockedAppSerializer(serializers.ModelSerializer):
         if child.parent_id != self.context["request"].user.id:
             raise serializers.ValidationError("Invalid child.")
         return child
+
+class DashboardSerializer(serializers.Serializer):
+    total_children = serializers.IntegerField()
+    total_devices = serializers.IntegerField()
+    active_devices = serializers.IntegerField()
+    total_usage_records = serializers.IntegerField()
+    total_screen_time_seconds = serializers.IntegerField()
+    total_blocked_apps = serializers.IntegerField()

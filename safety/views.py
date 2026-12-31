@@ -17,6 +17,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 class ChildViewSet(viewsets.ModelViewSet):
+    queryset = Child.objects.none()
     serializer_class = ChildSerializer
     permission_classes = [IsAuthenticated]
 
@@ -28,6 +29,7 @@ class ChildViewSet(viewsets.ModelViewSet):
 
 
 class DeviceViewSet(viewsets.ModelViewSet):
+    queryset = Device.objects.none()
     serializer_class = DeviceSerializer
     permission_classes = [IsAuthenticated]
 
@@ -38,6 +40,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
 
 class AppUsageViewSet(viewsets.ModelViewSet):
+    queryset = AppUsage.objects.none()
     serializer_class = AppUsageSerializer
     permission_classes = [IsAuthenticated]
 
@@ -48,6 +51,7 @@ class AppUsageViewSet(viewsets.ModelViewSet):
 
 
 class BlockedAppViewSet(viewsets.ModelViewSet):
+    queryset = BlockedApp.objects.none()
     serializer_class = BlockedAppSerializer
     permission_classes = [IsAuthenticated]
 

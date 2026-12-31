@@ -2,13 +2,17 @@ from django.db.models import Sum
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema
 
 from .models import Child, Device, AppUsage, BlockedApp
+from .serializers import DashboardSerializer
 
 
 class DashboardView(APIView):
+    serializer_class = DashboardSerializer
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses=DashboardSerializer)
     def get(self, request):
         children = Child.objects.filter(parent=request.user)
 

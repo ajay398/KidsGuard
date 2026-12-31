@@ -28,6 +28,7 @@ INSTALLED_APPS = [
 
     # Third-party applications
     'rest_framework',
+    "drf_spectacular",
     "safety",
 ]
 
@@ -124,4 +125,14 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+}
+REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = (
+    "drf_spectacular.openapi.AutoSchema"
+)
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "KidsGuard API",
+    "DESCRIPTION": "Parental Control and Child Safety REST API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
