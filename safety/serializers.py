@@ -1,0 +1,61 @@
+from django.contrib.auth import get_user_model
+from rest_framework import serializers
+from .models import Child, Device, AppUsage, BlockedApp
+
+User = get_user_model()
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "email", "password"]
+
+    def validate_password(self, value):
+        from django.contrib.auth.password_validation import validate_password
+        validate_password(value)
+        return value
+
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
+
+
+class ChildSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Child
+        fields = "__all__"
+        read_only_fields = ["parent"]
+
+
+class DeviceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Device
+        fields = "__all__"
+
+    def validate_child(self, child):
+        if child.parent_id != self.context["request"].user.id:
+            raise serializers.ValidationError("Invalid child.")
+        return child
+
+
+class AppUsageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AppUsage
+        fields = "__all__"
+
+    def validate_device(self, device):
+        if device.child.parent_id != self.context["request"].user.id:
+            raise serializers.ValidationError("Invalid device.")
+        return device
+
+
+class BlockedAppSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BlockedApp
+        fields = "__all__"
+
+    def validate_child(self, child):
+        if child.parent_id != self.context["request"].user.id:
+            raise serializers.ValidationError("Invalid child.")
+        return child
