@@ -1,3 +1,8 @@
+import hashlib
+import secrets
+from .authentication import DeviceTokenAuthentication
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework.decorators import action
 from drf_spectacular.utils import OpenApiExample
 from rest_framework import generics, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -30,6 +35,28 @@ class ChildViewSet(viewsets.ModelViewSet):
 
 
 class DeviceViewSet(viewsets.ModelViewSet):
+
+    @action(detail=True, methods=["post"], url_path="generate-token")
+    def generate_token(self, request, pk=None):
+        device = self.get_object()
+
+        if not device.is_active:
+            return Response(
+                {"detail": "Device is inactive."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token = secrets.token_urlsafe(32)
+        device.token_hash = hashlib.sha256(
+            token.encode()
+        ).hexdigest()
+        device.save(update_fields=["token_hash"])
+
+        return Response({
+            "device_id": device.device_id,
+            "device_token": token,
+        })
+
     queryset = Device.objects.none()
     serializer_class = DeviceSerializer
     permission_classes = [IsAuthenticated]
@@ -69,24 +96,31 @@ from .serializers import (
     BlockedAppsSyncResponseSerializer,
 )
 
-from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
 
 
 class DeviceSyncViewSet(viewsets.ViewSet):
+    authentication_classes = [
+        DeviceTokenAuthentication,
+        JWTAuthentication,
+    ]
     permission_classes = [IsAuthenticated]
 
     def get_device(self, device_id):
         from django.shortcuts import get_object_or_404
 
-        return get_object_or_404(
-            Device,
+        queryset = Device.objects.filter(
             device_id=device_id,
             child__parent=self.request.user,
             is_active=True,
         )
+
+        if isinstance(self.request.auth, Device):
+            queryset = queryset.filter(pk=self.request.auth.pk)
+
+        return get_object_or_404(queryset)
 
     @extend_schema(
         request=DeviceUsageSyncSerializer,

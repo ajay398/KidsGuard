@@ -394,3 +394,72 @@ class KidsGuardAPITest(TestCase):
         self.assertEqual(
             AppUsage.objects.filter(device=self.device).count(), 1
         )
+
+    def generate_device_token(self):
+        response = self.client.post(
+            f"/api/devices/{self.device.id}/generate-token/"
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.data["device_token"]
+
+    def test_device_token_generation(self):
+        token = self.generate_device_token()
+        self.device.refresh_from_db()
+        self.assertNotEqual(self.device.token_hash, token)
+        self.assertEqual(len(self.device.token_hash), 64)
+
+    def test_device_token_blocked_apps(self):
+        token = self.generate_device_token()
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Device {token}")
+        response = self.client.get(
+            "/api/device-sync/blocked-apps/?device_id=device-001"
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_device_token_invalid(self):
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION="Device invalid-token")
+        response = self.client.get(
+            "/api/device-sync/blocked-apps/?device_id=device-001"
+        )
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_device_token_cross_device(self):
+        token = self.generate_device_token()
+        other_device = Device.objects.create(
+            child=self.child,
+            device_id="device-002",
+            device_name="Other Phone"
+        )
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Device {token}")
+        response = self.client.get(
+            f"/api/device-sync/blocked-apps/?device_id={other_device.device_id}"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_device_token_rotation(self):
+        old_token = self.generate_device_token()
+        new_token = self.generate_device_token()
+        self.assertNotEqual(old_token, new_token)
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Device {old_token}")
+        response = self.client.get(
+            "/api/device-sync/blocked-apps/?device_id=device-001"
+        )
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_device_token_cannot_access_dashboard(self):
+        token = self.generate_device_token()
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Device {token}")
+        response = self.client.get("/api/dashboard/")
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_other_parent_cannot_generate_device_token(self):
+        self.client.force_authenticate(user=self.other_parent)
+        response = self.client.post(
+            f"/api/devices/{self.device.id}/generate-token/"
+        )
+        self.assertEqual(response.status_code, 404)

@@ -22,6 +22,13 @@ class Device(models.Model):
     device_id = models.CharField(max_length=255, unique=True)
     device_name = models.CharField(max_length=150)
     is_active = models.BooleanField(default=True)
+    token_hash = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        unique=True,
+        editable=False,
+    )
     registered_at = models.DateTimeField(auto_now_add=True)
 
 
