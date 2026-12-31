@@ -181,3 +181,86 @@ class KidsGuardAPITest(TestCase):
         self.client.force_authenticate(user=None)
         response = self.client.get("/api/dashboard/")
         self.assertEqual(response.status_code, 401)
+
+    def test_dashboard_empty_usage(self):
+        response = self.client.get("/api/dashboard/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            "total_children": 1,
+            "total_devices": 1,
+            "active_devices": 1,
+            "total_usage_records": 0,
+            "total_screen_time_seconds": 0,
+            "total_blocked_apps": 0,
+        })
+
+    def test_dashboard_counts(self):
+        Device.objects.create(
+            child=self.child,
+            device_id="device-002",
+            device_name="Inactive Phone",
+            is_active=False
+        )
+
+        AppUsage.objects.create(
+            device=self.device,
+            app_name="YouTube",
+            package_name="com.youtube",
+            duration_seconds=300
+        )
+
+        AppUsage.objects.create(
+            device=self.device,
+            app_name="Instagram",
+            package_name="com.instagram",
+            duration_seconds=200
+        )
+
+        BlockedApp.objects.create(
+            child=self.child,
+            package_name="com.game"
+        )
+
+        response = self.client.get("/api/dashboard/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            "total_children": 1,
+            "total_devices": 2,
+            "active_devices": 1,
+            "total_usage_records": 2,
+            "total_screen_time_seconds": 500,
+            "total_blocked_apps": 1,
+        })
+
+    def test_dashboard_parent_isolation(self):
+        other_device = Device.objects.create(
+            child=self.other_child,
+            device_id="other-device-001",
+            device_name="Other Phone"
+        )
+
+        AppUsage.objects.create(
+            device=other_device,
+            app_name="Game",
+            package_name="com.game",
+            duration_seconds=9999
+        )
+
+        BlockedApp.objects.create(
+            child=self.other_child,
+            package_name="com.other.game"
+        )
+
+        response = self.client.get("/api/dashboard/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            "total_children": 1,
+            "total_devices": 1,
+            "active_devices": 1,
+            "total_usage_records": 0,
+            "total_screen_time_seconds": 0,
+            "total_blocked_apps": 0,
+        })
