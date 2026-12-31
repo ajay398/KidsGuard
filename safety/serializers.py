@@ -69,10 +69,17 @@ class DashboardSerializer(serializers.Serializer):
     total_blocked_apps = serializers.IntegerField()
 
 
+class UsageSyncItemSerializer(serializers.Serializer):
+    sync_id = serializers.UUIDField()
+    app_name = serializers.CharField()
+    package_name = serializers.CharField()
+    duration_seconds = serializers.IntegerField(min_value=0)
+
+
 class DeviceUsageSyncSerializer(serializers.Serializer):
     device_id = serializers.CharField()
-    records = serializers.ListField(
-        child=serializers.DictField(),
+    records = UsageSyncItemSerializer(
+        many=True,
         allow_empty=True,
     )
 
