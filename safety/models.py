@@ -34,7 +34,16 @@ class AppUsage(models.Model):
     app_name = models.CharField(max_length=150)
     package_name = models.CharField(max_length=255)
     duration_seconds = models.PositiveIntegerField()
+    sync_id = models.UUIDField(null=True, blank=True)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["device", "sync_id"],
+                name="unique_usage_sync_per_device",
+            )
+        ]
 
 
 class BlockedApp(models.Model):

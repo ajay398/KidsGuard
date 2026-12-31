@@ -116,7 +116,22 @@ class DeviceSyncViewSet(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        serializer = AppUsageSerializer(
+        if any(not record.get("sync_id") for record in payload):
+            return Response(
+                {"detail": "sync_id is required for every record."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from rest_framework import serializers
+
+        class UsageSyncItemSerializer(serializers.Serializer):
+            device = serializers.IntegerField()
+            sync_id = serializers.UUIDField()
+            app_name = serializers.CharField(max_length=150)
+            package_name = serializers.CharField(max_length=255)
+            duration_seconds = serializers.IntegerField(min_value=0)
+
+        serializer = UsageSyncItemSerializer(
             data=payload,
             many=True,
             context={"request": request},
@@ -124,7 +139,29 @@ class DeviceSyncViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
-            serializer.save()
+            for record in serializer.validated_data:
+                sync_id = record["sync_id"]
+
+                usage, created = AppUsage.objects.get_or_create(
+                    device=device,
+                    sync_id=sync_id,
+                    defaults={
+                        "app_name": record["app_name"],
+                        "package_name": record["package_name"],
+                        "duration_seconds": record["duration_seconds"],
+                    },
+                )
+
+                if not created and (
+                    usage.app_name != record["app_name"]
+                    or usage.package_name != record["package_name"]
+                    or usage.duration_seconds != record["duration_seconds"]
+                ):
+                    transaction.set_rollback(True)
+                    return Response(
+                        {"detail": "Conflicting sync_id."},
+                        status=status.HTTP_409_CONFLICT,
+                    )
 
         return Response(
             {

@@ -272,11 +272,13 @@ class KidsGuardAPITest(TestCase):
                 "device_id": self.device.device_id,
                 "records": [
                     {
+                        "sync_id": "123e4567-e89b-12d3-a456-426614174000",
                         "app_name": "Instagram",
                         "package_name": "com.instagram.android",
                         "duration_seconds": 1800,
                     },
                     {
+                        "sync_id": "123e4567-e89b-12d3-a456-426614174001",
                         "app_name": "WhatsApp",
                         "package_name": "com.whatsapp",
                         "duration_seconds": 1200,
@@ -340,4 +342,55 @@ class KidsGuardAPITest(TestCase):
         self.assertEqual(response.data["total_records"], 0)
         self.assertEqual(
             AppUsage.objects.filter(device=self.device).count(), 0
+        )
+
+    def test_device_sync_duplicate_usage(self):
+        payload = {
+            "device_id": self.device.device_id,
+            "records": [{
+                "sync_id": "123e4567-e89b-12d3-a456-426614174002",
+                "app_name": "Instagram",
+                "package_name": "com.instagram.android",
+                "duration_seconds": 1800,
+            }],
+        }
+
+        first = self.client.post(
+            "/api/device-sync/usage/", payload, format="json"
+        )
+        second = self.client.post(
+            "/api/device-sync/usage/", payload, format="json"
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            AppUsage.objects.filter(device=self.device).count(), 1
+        )
+
+    def test_device_sync_conflicting_usage(self):
+        payload = {
+            "device_id": self.device.device_id,
+            "records": [{
+                "sync_id": "123e4567-e89b-12d3-a456-426614174003",
+                "app_name": "Instagram",
+                "package_name": "com.instagram.android",
+                "duration_seconds": 1800,
+            }],
+        }
+
+        first = self.client.post(
+            "/api/device-sync/usage/", payload, format="json"
+        )
+
+        payload["records"][0]["duration_seconds"] = 9999
+
+        second = self.client.post(
+            "/api/device-sync/usage/", payload, format="json"
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            AppUsage.objects.filter(device=self.device).count(), 1
         )
