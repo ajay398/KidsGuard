@@ -31,7 +31,7 @@ class ChildSerializer(serializers.ModelSerializer):
 class DeviceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Device
-        fields = "__all__"
+        fields = ["id", "child", "device_id", "device_name", "is_active", "registered_at"]
 
     def validate_child(self, child):
         if child.parent_id != self.context["request"].user.id:

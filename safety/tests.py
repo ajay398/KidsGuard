@@ -463,3 +463,10 @@ class KidsGuardAPITest(TestCase):
             f"/api/devices/{self.device.id}/generate-token/"
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_device_serializer_hides_token_hash(self):
+        self.generate_device_token()
+        response = self.client.get(f"/api/devices/{self.device.id}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("token_hash", response.data)
+        self.assertNotIn("device_token", response.data)
