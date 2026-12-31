@@ -8,10 +8,12 @@ from .views import (
     DeviceViewSet,
     AppUsageViewSet,
     BlockedAppViewSet,
+    DeviceSyncViewSet,
 )
 
 router = DefaultRouter()
 
+router.register("device-sync", DeviceSyncViewSet, basename="device-sync")
 router.register("children", ChildViewSet, basename="children")
 router.register("devices", DeviceViewSet, basename="devices")
 router.register("usage", AppUsageViewSet, basename="usage")

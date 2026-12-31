@@ -59,3 +59,99 @@ class BlockedAppViewSet(viewsets.ModelViewSet):
         return BlockedApp.objects.filter(
             child__parent=self.request.user
         )
+
+from drf_spectacular.utils import extend_schema
+from .serializers import (
+    DeviceUsageSyncSerializer,
+    DeviceBlockedAppsSyncSerializer,
+    UsageSyncResponseSerializer,
+    BlockedAppsSyncResponseSerializer,
+)
+
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework import status
+from django.db import transaction
+
+
+class DeviceSyncViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
+    def get_device(self, device_id):
+        from django.shortcuts import get_object_or_404
+
+        return get_object_or_404(
+            Device,
+            device_id=device_id,
+            child__parent=self.request.user,
+            is_active=True,
+        )
+
+    @extend_schema(
+        request=DeviceUsageSyncSerializer,
+        responses={201: UsageSyncResponseSerializer},
+    )
+    @action(detail=False, methods=["post"])
+    def usage(self, request):
+        device_id = request.data.get("device_id")
+        records = request.data.get("records", [])
+
+        device = self.get_device(device_id)
+
+        if not isinstance(records, list):
+            return Response(
+                {"detail": "Records must be a list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        payload = [
+            {**record, "device": device.id}
+            for record in records
+            if isinstance(record, dict)
+        ]
+
+        if len(payload) != len(records):
+            return Response(
+                {"detail": "Each record must be an object."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = AppUsageSerializer(
+            data=payload,
+            many=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            serializer.save()
+
+        return Response(
+            {
+                "message": "Usage synchronized successfully.",
+                "total_records": len(records),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        parameters=[DeviceBlockedAppsSyncSerializer],
+        responses={200: BlockedAppsSyncResponseSerializer},
+    )
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="blocked-apps",
+    )
+    def blocked_apps(self, request):
+        device_id = request.query_params.get("device_id")
+        device = self.get_device(device_id)
+
+        packages = BlockedApp.objects.filter(
+            child=device.child
+        ).values_list("package_name", flat=True)
+
+        return Response({
+            "device_id": device.device_id,
+            "blocked_apps": list(packages),
+        })

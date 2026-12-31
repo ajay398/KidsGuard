@@ -67,3 +67,27 @@ class DashboardSerializer(serializers.Serializer):
     total_usage_records = serializers.IntegerField()
     total_screen_time_seconds = serializers.IntegerField()
     total_blocked_apps = serializers.IntegerField()
+
+
+class DeviceUsageSyncSerializer(serializers.Serializer):
+    device_id = serializers.CharField()
+    records = serializers.ListField(
+        child=serializers.DictField(),
+        allow_empty=True,
+    )
+
+
+class DeviceBlockedAppsSyncSerializer(serializers.Serializer):
+    device_id = serializers.CharField()
+
+
+class UsageSyncResponseSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    total_records = serializers.IntegerField()
+
+
+class BlockedAppsSyncResponseSerializer(serializers.Serializer):
+    device_id = serializers.CharField()
+    blocked_apps = serializers.ListField(
+        child=serializers.CharField()
+    )
